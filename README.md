@@ -1,138 +1,86 @@
 # Chatbooks
 
-Chatbooks is a conversational financial operating system for individuals and project-based
-businesses. The current application provides a customer-facing Next.js experience backed by a
-FastAPI service, a deterministic double-entry accounting engine, and SQLite persistence.
+**Bookkeeping that is easy to use and built so the numbers can't quietly go wrong.**
 
-The product is designed to make financial work understandable without hiding correctness. Users
-work with familiar concepts such as Money, Activity, Projects, and Reports, while the accounting
-kernel enforces balanced entries, explicit confirmation, immutable posted history, audited
-reversals, period locks, authorization, and organization isolation.
+Chatbooks is an accounting app for project-based businesses. People work with familiar ideas such as Money, Activity, Projects and Reports. Underneath, a strict double-entry engine guards every change to the books.
 
-## Current capabilities
+## Highlights
 
-- Secure registration, login, opaque sessions, and role-based permissions.
-- Organization-scoped projects, accounts, periods, proposals, and journal entries.
-- Proposal review, deterministic validation, explicit confirmation, and idempotent posting.
-- Reversals that create compensating entries without deleting financial history.
-- Ledger-derived balances, trial balance, income statement, balance sheet, cash flow, and general
-  ledger reports.
-- Append-only financial audit history.
-- Responsive Chat, Money, Activity, Projects, Reports, and Settings experiences.
-- Controlled single-writer SQLite runtime, maintenance controls, monitoring, and deployment
-  contracts.
+| | |
+|---|---|
+| **Always balanced** | Every posted entry must balance, and amounts are whole minor units, never floating-point numbers. |
+| **Nothing posts by accident** | Each change starts as a proposal that is checked and then confirmed by a signed-in person. |
+| **History can't be rewritten** | Posted entries can't be edited or deleted. Mistakes are fixed with a reversal that stays on record. |
+| **Real reports** | Trial balance, income statement, balance sheet, cash flow and general ledger, all derived from the ledger. |
+| **Separated by design** | Each organization's data is isolated, with role-based permissions and an append-only audit log. |
 
-Personal finance ownership, automated transaction understanding, document extraction, budgets,
-reminders, bank integrations, and cloud deployment are not active capabilities in the current
-runtime.
+## How a transaction is posted
 
-## Financial safety boundary
-
-The posted ledger is the source of financial truth. Every financial write passes through the
-deterministic application and accounting services. Clients cannot write journal rows, audit events,
-or balances directly.
-
-Posting requires:
-
-1. an immutable proposal;
-2. deterministic validation;
-3. confirmation of the exact proposal version by an authenticated actor; and
-4. an atomic database transaction.
-
-All monetary amounts use integer minor units. Floating-point arithmetic is not used for financial
-values. Posted entries cannot be edited or deleted, and corrections use audited reversal entries.
-
-## Repository layout
-
-```text
-chatbook/       FastAPI service, domain model, accounting engine, persistence, and CLI
-frontend/       Next.js customer application
-tests/          Backend, API, accounting, migration, concurrency, and deployment tests
-docs/           Product, architecture, accounting, security, design, and ADR documentation
-deploy/saas/    Provider-neutral deployment contracts and examples
+```mermaid
+flowchart LR
+    A[Proposal] --> B[Validation] --> C[Confirmation by a person] --> D[Atomic posting] --> E[(Ledger and audit log)]
 ```
 
-## Run the backend
+The browser never writes to the ledger. It talks to a Next.js proxy, which calls the FastAPI service, and only the accounting engine can post.
 
-Requirements: Python 3.12+, SQLite 3.37+ with JSON functions, and
-[uv](https://docs.astral.sh/uv/).
+## Quick start
 
-```powershell
+You need Python 3.12+, [uv](https://docs.astral.sh/uv/) and Node.js.
+
+**Backend**, at http://127.0.0.1:8000 with API docs at `/docs`:
+
+```bash
 uv sync --locked --extra dev
 uv run chatbook-api
 ```
 
-The API listens on `http://127.0.0.1:8000` by default. OpenAPI documentation is available at
-`http://127.0.0.1:8000/docs`.
+**Frontend**, in a second terminal:
 
-Environment variables:
-
-- `CHATBOOK_DB_PATH` selects the SQLite database.
-- `CHATBOOK_HOST` selects the API bind address.
-- `CHATBOOK_PORT` selects the API port.
-
-While SQLite is authoritative, run exactly one backend process. Concurrent requests are supported
-through request-owned connections, but multiprocess or multi-instance writers are not supported.
-
-## Run the frontend
-
-Requirements: Node.js and npm.
-
-```powershell
+```bash
 cd frontend
 npm install
-Copy-Item .env.example .env.local
+cp .env.example .env.local
 npm run dev
 ```
 
-The browser application uses a same-origin Next.js proxy. Authentication tokens stay in HTTP-only
-cookies and are not exposed to browser JavaScript. The proxy calls the FastAPI endpoint configured
-by `CHATBOOK_API_URL`.
+There is also a command-line interface: `uv run chatbook --help`.
 
-## Command-line interface
+<details>
+<summary>Backend settings</summary>
 
-```powershell
-uv run chatbook --help
-```
+| Variable | What it sets |
+|---|---|
+| `CHATBOOK_DB_PATH` | The SQLite database file |
+| `CHATBOOK_HOST` | The address the API listens on |
+| `CHATBOOK_PORT` | The port the API listens on |
 
-The CLI supports manual organization, account, period, project, proposal, posting, reporting,
-reversal, and audit workflows. Actor IDs accepted by the trusted local CLI are not API credentials.
+SQLite supports one writer here, so run a single backend process.
 
-## Verification
+</details>
 
-Backend checks:
+## Project layout
 
-```powershell
+| Path | What it does |
+|---|---|
+| `chatbook/` | FastAPI service, accounting engine, storage and CLI |
+| `frontend/` | Next.js customer app |
+| `tests/` | Accounting, API, migration, concurrency and deployment tests |
+| `docs/` | Product, accounting, security and design documentation |
+
+## Checks
+
+```bash
 uv run --locked --extra dev python -m unittest discover -v
 uv run --locked --extra dev mypy
 uv run --locked --extra dev ruff check .
-uv run --locked --extra dev ruff format --check .
 ```
 
-Frontend checks:
+In `frontend/`, run `npm test`, `npm run typecheck` and `npm run lint`.
 
-```powershell
-cd frontend
-npm test
-npm run typecheck
-npm run lint
-npm run format:check
-npm run build
-```
+## Status
 
-Tests use disposable databases. Local databases, backups, environment files, dependency folders,
-build output, generated media, and internal development notes are excluded from version control.
+The business accounting workflow is working. Personal finance, automatic transaction understanding, document reading, budgets, bank connections and cloud hosting are **not built yet**. See the [roadmap](docs/roadmap.md).
 
-## Documentation
+## Read more
 
-- [Product model and UX principles](docs/product-model.md)
-- [Product requirements](requirement.md)
-- [Application design](design.md)
-- [Architecture and module boundaries](docs/architecture.md)
-- [Accounting model and invariants](docs/accounting-model.md)
-- [Personal finance domain model](docs/personal-finance-model.md)
-- [Universal financial core](docs/universal-financial-core.md)
-- [Security model](docs/security.md)
-- [AI boundary](docs/ai-behavior.md)
-- [Architectural decisions](docs/decisions/README.md)
-- [SaaS deployment package](deploy/saas/README.md)
+[Architecture](docs/architecture.md) · [Accounting model](docs/accounting-model.md) · [Security](docs/security.md) · [Design decisions](docs/decisions/README.md) · [Deployment](deploy/saas/README.md)
